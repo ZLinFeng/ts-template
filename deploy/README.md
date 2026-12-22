@@ -1,6 +1,6 @@
 # 部署
 
-API 镜像运行 Fastify，并将 SQLite 保存到 `/data/tasks.sqlite`。Web 镜像使用 Nginx 托管 Vite 的构建产物，将同源的 `/api` 请求转发到 API 服务。
+API 镜像运行 NestJS + Fastify，并将 SQLite 保存到 `/data/tasks.sqlite`。Web 镜像使用 Nginx 托管 Vite 的构建产物，将同源的 `/api` 请求转发到 API 服务。
 
 API 镜像包含 `apps/api/config/`。容器内 `NODE_ENV=production`，默认加载 `/app/apps/api/config/config-production.yaml`；`API_HOST`、`API_PORT`、`API_DB_PATH` 环境变量优先于 YAML。Kubernetes 部署可用 ConfigMap 挂载自定义 YAML，并通过 `API_CONFIG_FILE` 指定路径；配置文件中只放非敏感值，密钥和数据库凭据通过环境变量注入。
 

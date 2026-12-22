@@ -35,7 +35,7 @@ export default defineConfig({
     : [
         {
           name: "api",
-          command: "pnpm --filter ./apps/api exec node --conditions=development src/index.ts",
+          command: "pnpm --filter ./apps/api exec tsx --conditions=development src/index.ts",
           url: `http://127.0.0.1:${apiPort}/api/health`,
           env: { API_PORT: String(apiPort), API_DB_PATH: ":memory:" },
           reuseExistingServer: false,

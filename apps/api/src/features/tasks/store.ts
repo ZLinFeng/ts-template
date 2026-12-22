@@ -4,6 +4,9 @@ import { dirname } from "node:path";
 import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
 import type { Task } from "@best-ts/shared";
 
+export const TASK_STORE = Symbol("TASK_STORE");
+export type TaskStore = ReturnType<typeof openTaskStore>;
+
 function readTask(row: Record<string, SQLOutputValue>): Task {
   return {
     id: String(row.id),

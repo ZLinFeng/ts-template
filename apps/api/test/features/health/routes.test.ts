@@ -1,11 +1,11 @@
-import type { FastifyInstance } from "fastify";
+import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestApp } from "../../helpers/app.ts";
 
-let app: FastifyInstance;
+let app: NestFastifyApplication;
 
-beforeEach(() => {
-  app = createTestApp();
+beforeEach(async () => {
+  app = await createTestApp();
 });
 
 afterEach(async () => {

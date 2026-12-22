@@ -3,26 +3,17 @@ import { ConfigError, loadConfig } from "./config/index.ts";
 
 async function main() {
   const config = loadConfig();
-  const app = buildApp({ config });
+  const app = await buildApp({ config });
+  const { log } = app.getHttpAdapter().getInstance();
 
-  app.log.info({ env: config.env, sourceFile: config.sourceFile }, "configuration loaded");
+  log.info({ env: config.env, sourceFile: config.sourceFile }, "configuration loaded");
+  app.enableShutdownHooks(["SIGINT", "SIGTERM"]);
 
   try {
-    await app.listen({ port: config.server.port, host: config.server.host });
-
-    const shutdown = () => {
-      void app.close().catch((error) => {
-        app.log.error(error);
-        process.exitCode = 1;
-      });
-    };
-
-    process.once("SIGINT", shutdown);
-    process.once("SIGTERM", shutdown);
+    await app.listen(config.server.port, config.server.host);
   } catch (error) {
-    app.log.error(error);
     await app.close();
-    process.exitCode = 1;
+    throw error;
   }
 }
 

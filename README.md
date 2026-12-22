@@ -41,14 +41,14 @@ node skills/init-ts-project/scripts/scaffold.mjs \
 本模板仓库为 <https://github.com/ZLinFeng/ts-template>。在 GitHub 仓库 Settings 中勾选 Template repository 后，即可通过 “Use this template” 创建项目；skill 的 `config.json` 已指向该仓库。
 <!-- template:end -->
 
-基于 pnpm workspace 的 TypeScript 工程。Web 和管理 CLI 通过同一个 Fastify API 读写任务，数据持久化在本地 SQLite 文件中。
+基于 pnpm workspace 的 TypeScript 工程。Web 和管理 CLI 通过同一个 NestJS + Fastify API 读写任务，数据持久化在本地 SQLite 文件中。
 
-| 目录              | 职责                                                                                                               |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `apps/web`        | Vite、React、shadcn/ui 和 Tailwind CSS。任务页面和数据请求位于 `src/features/tasks/`                               |
-| `apps/api`        | Fastify。任务路由和存储位于 `src/features/tasks/`，健康检查位于 `src/features/health/`，配置加载位于 `src/config/` |
-| `apps/admin`      | Commander。各功能在自己的 `src/features/` 子目录中注册命令                                                         |
-| `packages/shared` | TypeBox 接口 schema、TypeScript 类型和供 Web、CLI 使用的 HTTP 客户端                                               |
+| 目录              | 职责                                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------ |
+| `apps/web`        | Vite、React、shadcn/ui 和 Tailwind CSS。任务页面和数据请求位于 `src/features/tasks/` |
+| `apps/api`        | NestJS + Fastify。控制器和存储位于 `src/features/`，配置加载位于 `src/config/`       |
+| `apps/admin`      | Commander。各功能在自己的 `src/features/` 子目录中注册命令                           |
+| `packages/shared` | TypeBox 接口 schema、TypeScript 类型和供 Web、CLI 使用的 HTTP 客户端                 |
 
 ## 本地开发
 
@@ -84,6 +84,8 @@ pnpm admin tasks remove "$TASK_ID"
 ```
 
 API 接口包含 `GET /api/health`、`GET /api/tasks`、`POST /api/tasks`、`PATCH /api/tasks/:id` 和 `DELETE /api/tasks/:id`。
+
+API 在 `apps/api/src/app.ts` 中注册 NestJS 控制器和提供者。控制器通过 `@RouteSchema` 复用 `@best-ts/shared` 的 TypeBox schema，由 Fastify 校验请求并序列化响应。开发时 `pnpm dev:api` 使用 `tsx watch` 监听源码变化，生产环境运行 `tsc` 编译后的 JavaScript。
 
 ## 配置
 
@@ -125,7 +127,7 @@ database:
 
 引用未定义且没有默认值的变量会导致启动失败；`$${VAR}` 会输出字面量 `${VAR}`，不进行插值。插值结果仍是字符串，数值/布尔字段（如 `server.port`、`logger.enabled`）不要使用插值，端口请用 `API_PORT` 覆盖。出于安全考虑，不支持执行任意 JS 的 YAML tag（例如 `!!js/process.env`）。
 
-配置加载后会冻结并注入 Fastify：`app.config.server`、`app.config.database`、`app.config.logger`。配置插件通过 `fastify-plugin` 注册到根作用域，同级路由插件可以直接读取 `app.config`。API 不提供 HTTP 配置接口；配置文件中不要存放密钥，敏感值用环境变量覆盖。
+配置加载后会冻结，控制器和提供者可以通过 `@Inject(APP_CONFIG)` 获取只读的 `AppConfig`。API 不提供 HTTP 配置接口。配置文件中不要存放密钥，敏感值用环境变量覆盖。
 
 | 配置                     | 用途                                                                              |
 | ------------------------ | --------------------------------------------------------------------------------- |
@@ -242,7 +244,7 @@ pnpm build:admin:bin
 ./apps/admin/dist/best-ts-admin --help
 ```
 
-产物自带 Bun 运行时，按构建目标的操作系统和 CPU 架构分发。Windows 产物使用 `.exe` 后缀。CLI 通过 `--api-url` 或 `API_URL` 连接 Fastify API。
+产物自带 Bun 运行时，按构建目标的操作系统和 CPU 架构分发。Windows 产物使用 `.exe` 后缀。CLI 通过 `--api-url` 或 `API_URL` 连接 API。
 
 ## 容器部署
 

@@ -8,7 +8,7 @@ export {
   type LoadConfigOptions,
   type ResolveConfigInput
 } from "./load.ts";
-export { configPlugin, type ConfigPluginOptions } from "./plugin.ts";
+export const APP_CONFIG = Symbol("APP_CONFIG");
 export {
   LOG_LEVELS,
   type AppConfig,

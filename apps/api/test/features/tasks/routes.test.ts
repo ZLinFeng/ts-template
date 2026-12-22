@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestApp } from "../../helpers/app.ts";
 
@@ -8,10 +8,10 @@ interface Task {
   completed: boolean;
 }
 
-let app: FastifyInstance;
+let app: NestFastifyApplication;
 
-beforeEach(() => {
-  app = createTestApp();
+beforeEach(async () => {
+  app = await createTestApp();
 });
 
 afterEach(async () => {
@@ -52,6 +52,11 @@ describe("task routes", () => {
     expect(task.title).toBe("带空格");
   });
 
+  it("accepts a title of 120 Unicode code points", async () => {
+    const title = "📝".repeat(120);
+    expect((await createTask(title)).title).toBe(title);
+  });
+
   it("marks a task as complete and back", async () => {
     const task = await createTask("toggle");
 
@@ -72,6 +77,18 @@ describe("task routes", () => {
     expect(reopened.json()).toMatchObject({ id: task.id, completed: false });
   });
 
+  it.each([
+    { label: "missing completed", payload: {} },
+    { label: "non-boolean completed", payload: { completed: "true" } },
+    { label: "extra properties", payload: { completed: true, extra: true } }
+  ])("rejects $label on PATCH without changing the task", async ({ payload }) => {
+    const task = await createTask("unchanged");
+    const response = await app.inject({ method: "PATCH", url: `/api/tasks/${task.id}`, payload });
+
+    expect(response.statusCode).toBe(400);
+    expect(await listTasks()).toEqual([task]);
+  });
+
   it("returns 404 when updating an unknown task", async () => {
     const response = await app.inject({
       method: "PATCH",
@@ -80,7 +97,7 @@ describe("task routes", () => {
     });
 
     expect(response.statusCode).toBe(404);
-    expect(response.json()).toMatchObject({ message: "Task not found" });
+    expect(response.json()).toEqual({ message: "Task not found" });
   });
 
   it("deletes a task and returns 404 afterwards", async () => {
@@ -88,10 +105,12 @@ describe("task routes", () => {
 
     const removed = await app.inject({ method: "DELETE", url: `/api/tasks/${task.id}` });
     expect(removed.statusCode).toBe(204);
+    expect(removed.body).toBe("");
     expect(await listTasks()).toEqual([]);
 
     const removedAgain = await app.inject({ method: "DELETE", url: `/api/tasks/${task.id}` });
     expect(removedAgain.statusCode).toBe(404);
+    expect(removedAgain.json()).toEqual({ message: "Task not found" });
   });
 
   it.each([
@@ -105,5 +124,11 @@ describe("task routes", () => {
     const response = await app.inject({ method: "POST", url: "/api/tasks", payload });
 
     expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({
+      statusCode: 400,
+      code: "FST_ERR_VALIDATION",
+      error: "Bad Request",
+      message: expect.stringMatching(/^body/)
+    });
   });
 });
