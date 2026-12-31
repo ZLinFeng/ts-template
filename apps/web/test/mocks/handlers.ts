@@ -1,14 +1,21 @@
-import type { Task } from "@best-ts/shared";
+import type { PublicUser } from "@best-ts/shared";
 import { HttpResponse, http } from "msw";
 
-/** 测试中统一使用绝对 origin：Node 的 fetch 在 jsdom 里不支持相对 URL。 */
-export const API_ORIGIN = "http://127.0.0.1:3100";
+export const admin = {
+  id: "current-user",
+  username: "demo_user",
+  displayName: null,
+  enabled: true,
+  version: 1,
+  createdAt: "2026-01-01T00:00:00Z",
+  updatedAt: "2026-01-01T00:00:00Z"
+} satisfies PublicUser;
 
-export function task(overrides: Partial<Task> = {}): Task {
-  return { id: "task-1", title: "写测试", completed: false, ...overrides };
+export function anonymous() {
+  return HttpResponse.json({ code: "UNAUTHENTICATED", message: "请重新登录" }, { status: 401 });
 }
 
 export const handlers = [
-  http.get(`${API_ORIGIN}/api/health`, () => HttpResponse.json({ status: "ok" })),
-  http.get(`${API_ORIGIN}/api/tasks`, () => HttpResponse.json([]))
+  http.get("*/api/health", () => HttpResponse.json({ status: "ok" })),
+  http.get("*/api/auth/me", anonymous)
 ];

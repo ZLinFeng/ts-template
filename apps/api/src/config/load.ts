@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { isIP } from "node:net";
 import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_API_PORT } from "@best-ts/shared";
@@ -12,19 +13,21 @@ import {
   type ConfigSections,
   type DatabaseConfig,
   type LoggerConfig,
+  type SecurityConfig,
   type ServerConfig
 } from "./schema.ts";
 
 export const APP_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 export const DEFAULT_CONFIG_DIR = join(APP_ROOT, "config");
 
-const DEFAULT_DATABASE_PATH = join(APP_ROOT, ".data", "tasks.sqlite");
+const DEFAULT_DATABASE_PATH = join(APP_ROOT, ".data", "app.sqlite");
 const ENV_NAME_PATTERN = /^[a-z][a-z0-9-]*$/;
 const ENV_REFERENCE_PATTERN = /\$(\$?)\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}/g;
 
 export const DEFAULT_CONFIG: Readonly<ConfigSections> = Object.freeze({
   server: Object.freeze({ host: "127.0.0.1", port: DEFAULT_API_PORT }),
   database: Object.freeze({ path: DEFAULT_DATABASE_PATH }),
+  security: Object.freeze({ webOrigin: "", trustedProxies: [] }),
   logger: Object.freeze({ enabled: true, level: "info" })
 });
 
@@ -59,6 +62,7 @@ export interface ResolveConfigInput {
 
 interface EnvOverrides {
   server: Partial<ServerConfig>;
+  security: Partial<SecurityConfig>;
   database: Partial<DatabaseConfig>;
   logger: Partial<LoggerConfig>;
 }
@@ -220,10 +224,19 @@ function parsePort(raw: string): number {
 }
 
 function readEnvOverrides(envVars: NodeJS.ProcessEnv): EnvOverrides {
-  const overrides: EnvOverrides = { server: {}, database: {}, logger: {} };
+  const overrides: EnvOverrides = { server: {}, security: {}, database: {}, logger: {} };
 
   if (envVars.API_HOST !== undefined) {
     overrides.server.host = envVars.API_HOST;
+  }
+  if (envVars.API_WEB_ORIGIN !== undefined) {
+    overrides.security.webOrigin = envVars.API_WEB_ORIGIN;
+  }
+  if (envVars.API_TRUSTED_PROXIES !== undefined) {
+    const proxies = envVars.API_TRUSTED_PROXIES.trim();
+    overrides.security.trustedProxies = proxies
+      ? proxies.split(",").map((value) => value.trim())
+      : [];
   }
   if (envVars.API_PORT !== undefined) {
     overrides.server.port = parsePort(envVars.API_PORT);
@@ -237,6 +250,36 @@ function readEnvOverrides(envVars: NodeJS.ProcessEnv): EnvOverrides {
 
 function formatIssues(issues: Iterable<{ path: string; message: string }>): string {
   return [...issues].map((issue) => `  - ${issue.path || "/"}: ${issue.message}`).join("\n");
+}
+
+function checkProxyAddress(proxy: string) {
+  const [address, mask, extra] = proxy.split("/");
+  const family = isIP(address);
+  if (
+    family &&
+    extra === undefined &&
+    (mask === undefined || (/^[1-9]\d*$/.test(mask) && Number(mask) <= (family === 4 ? 32 : 128)))
+  )
+    return;
+  throw new ConfigError("API_TRUSTED_PROXIES must list explicit IP addresses or CIDR ranges.");
+}
+
+function checkWebOrigin(origin: string, local: boolean) {
+  // 未配置外部来源时，健康探针和运维命令仍可用，所有写请求都会被拒绝。
+  if (!origin) return;
+  const url = URL.parse(origin);
+  if (url?.origin === origin) {
+    if (url.protocol === "https:") return;
+    if (
+      local &&
+      url.protocol === "http:" &&
+      ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)
+    )
+      return;
+  }
+  throw new ConfigError(
+    "API_WEB_ORIGIN must be an exact HTTPS origin (loopback HTTP is allowed only in development or test)."
+  );
 }
 
 function resolveDatabasePath(path: string, appRoot: string): string {
@@ -268,7 +311,14 @@ export function resolveConfig(input: ResolveConfigInput): AppConfig {
 
   const file = interpolatedFile as ConfigFile;
   const envOverrides = readEnvOverrides(envVars);
+  const local = env === "development" || env === "test";
   const merged: ConfigSections = {
+    security: {
+      ...DEFAULT_CONFIG.security,
+      webOrigin: local ? "http://127.0.0.1:5173" : DEFAULT_CONFIG.security.webOrigin,
+      ...file.security,
+      ...envOverrides.security
+    },
     server: { ...DEFAULT_CONFIG.server, ...file.server, ...envOverrides.server },
     database: {
       ...DEFAULT_CONFIG.database,
@@ -283,12 +333,16 @@ export function resolveConfig(input: ResolveConfigInput): AppConfig {
     throw new ConfigError(`Invalid resolved configuration:\n${formatIssues(sectionIssues)}`);
   }
 
+  checkWebOrigin(merged.security.webOrigin, local);
+  merged.security.trustedProxies.forEach(checkProxyAddress);
+  Object.freeze(merged.security.trustedProxies);
   const databasePath = resolveDatabasePath(merged.database.path, appRoot);
 
   return Object.freeze({
     env,
     sourceFile,
     server: Object.freeze(merged.server),
+    security: Object.freeze(merged.security),
     database: Object.freeze({ path: databasePath }),
     logger: Object.freeze(merged.logger)
   });

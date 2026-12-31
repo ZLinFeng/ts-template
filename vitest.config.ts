@@ -39,6 +39,7 @@ export default defineConfig({
       exclude: [
         "apps/api/src/index.ts",
         "apps/web/src/main.tsx",
+        "apps/web/src/routeTree.gen.ts",
         "apps/web/src/components/ui/**",
         "apps/web/src/lib/**"
       ],

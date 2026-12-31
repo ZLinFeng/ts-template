@@ -1,6 +1,8 @@
 pnpm-lock.yaml
+/.agents/skills/shadcn/
 dist/
 /apps/api/.data/
+/apps/web/src/routeTree.gen.ts
 coverage/
 playwright-report/
 test-results/

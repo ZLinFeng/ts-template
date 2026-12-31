@@ -17,5 +17,6 @@ export {
   type DatabaseConfig,
   type LoggerConfig,
   type LogLevel,
+  type SecurityConfig,
   type ServerConfig
 } from "./schema.ts";

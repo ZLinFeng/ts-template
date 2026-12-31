@@ -32,8 +32,17 @@ describe("loadConfig", () => {
     expect(config.env).toBe("test");
     expect(config.sourceFile).toBeNull();
     expect(config.server).toEqual({ host: "127.0.0.1", port: 3000 });
-    expect(config.database.path).toBe(join(APP_ROOT, ".data", "tasks.sqlite"));
+    expect(config.database.path).toBe(join(APP_ROOT, ".data", "app.sqlite"));
     expect(config.logger).toEqual({ enabled: true, level: "info" });
+  });
+
+  it.each([
+    ["development", join(APP_ROOT, ".data", "app.sqlite")],
+    ["production", "/data/app.sqlite"]
+  ])("uses the account database in the %s configuration", (env, path) => {
+    const config = loadConfig({ env, envVars: {} });
+    expect(config.sourceFile).toBeTruthy();
+    expect(config.database.path).toBe(path);
   });
 
   it("loads an environment file and merges partial sections", () => {
@@ -126,7 +135,7 @@ logger:
       "env-ref",
       [
         "database:",
-        "  path: ${DATA_DIR}/tasks.sqlite",
+        "  path: ${DATA_DIR}/app.sqlite",
         "logger:",
         "  level: ${LOG_LEVEL:-debug}"
       ].join("\n")
@@ -139,7 +148,7 @@ logger:
       appRoot: dir
     });
 
-    expect(config.database.path).toBe("/var/lib/best-ts/tasks.sqlite");
+    expect(config.database.path).toBe("/var/lib/best-ts/app.sqlite");
     expect(config.logger.level).toBe("warn");
   });
 
@@ -174,7 +183,7 @@ logger:
 
   it("supports escaping interpolation with $$", () => {
     const dir = createTempDir();
-    writeConfig(dir, "env-escaped", 'database:\n  path: "$${LITERAL_PATH}/tasks.sqlite"\n');
+    writeConfig(dir, "env-escaped", 'database:\n  path: "$${LITERAL_PATH}/app.sqlite"\n');
 
     const config = loadConfig({
       env: "env-escaped",
@@ -183,7 +192,7 @@ logger:
       appRoot: dir
     });
 
-    expect(config.database.path).toBe(resolve(dir, "${LITERAL_PATH}/tasks.sqlite"));
+    expect(config.database.path).toBe(resolve(dir, "${LITERAL_PATH}/app.sqlite"));
   });
 
   it("does not recursively interpolate environment variable values", () => {

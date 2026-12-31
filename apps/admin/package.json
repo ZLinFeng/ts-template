@@ -13,11 +13,16 @@
     "cli": "node --conditions=development src/index.ts",
     "start": "node dist/index.js",
     "build": "pnpm run check:fix && tsc",
-    "build:bin": "pnpm run check:fix && bun build --compile --conditions=development ./src/index.ts --outfile ./dist/best-ts-admin",
+    "build:bin": "pnpm run check:fix && tsdown",
+    "build:bin:all": "pnpm run check:fix && tsdown --config tsdown.all.config.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@best-ts/shared": "workspace:*",
     "commander": "^15.1.0"
+  },
+  "devDependencies": {
+    "@tsdown/exe": "0.23.13",
+    "tsdown": "0.23.13"
   }
 }

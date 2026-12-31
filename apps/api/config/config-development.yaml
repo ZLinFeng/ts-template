@@ -3,8 +3,8 @@ server:
   host: 127.0.0.1
   port: 3000
 database:
-  # 也可写成 ${DATABASE_PATH:-.data/tasks.sqlite} 从环境变量读取。
-  path: .data/tasks.sqlite
+  # 也可写成 ${DATABASE_PATH:-.data/app.sqlite} 从环境变量读取。
+  path: .data/app.sqlite
 logger:
   enabled: true
   level: info

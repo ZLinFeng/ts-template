@@ -4,7 +4,7 @@
   "type": "module",
   "packageManager": "pnpm@11.20.0",
   "engines": {
-    "node": ">=24.15.0"
+    "node": ">=26.0.0"
   },
   "scripts": {
     "dev": "pnpm --parallel --no-bail --filter \"./apps/*\" run check:fix && pnpm --parallel --filter \"./apps/*\" run dev:start",
@@ -16,6 +16,7 @@
     "build:api": "pnpm --filter @best-ts/api... run build",
     "build:admin": "pnpm --filter @best-ts/admin... run build",
     "build:admin:bin": "pnpm --filter @best-ts/admin run build:bin",
+    "build:admin:bin:all": "pnpm --filter @best-ts/admin run build:bin:all",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "oxlint .",
@@ -32,7 +33,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
-    "@types/node": "^24.19.2",
+    "@types/node": "^26.6.6",
     "@vitejs/plugin-react": "6.3.0",
     "@vitest/coverage-v8": "5.1.1",
     "jsdom": "31.0.1",

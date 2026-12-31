@@ -1,7 +1,16 @@
 .git
+.agents
+super-coding
+**/.pnpm-store
+**/.tanstack/tmp
 **/node_modules
 **/dist
 **/.data
+**/*.sqlite
+**/*.sqlite-journal
+**/*.sqlite-shm
+**/*.sqlite-wal
+**/*.log
 **/*.tsbuildinfo
 **/.DS_Store
 **/.env
@@ -10,7 +19,6 @@
 **/config/*.local.yaml
 **/test
 e2e
-skills
 coverage
 playwright-report
 test-results

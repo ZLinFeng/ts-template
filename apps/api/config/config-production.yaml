@@ -3,7 +3,7 @@ server:
   host: 0.0.0.0
   port: 3000
 database:
-  path: /data/tasks.sqlite
+  path: /data/app.sqlite
 logger:
   enabled: true
   level: info

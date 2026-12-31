@@ -24,6 +24,7 @@ const NAME_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const SCOPE_PATTERN = /^@[a-z0-9][a-z0-9._-]*$/;
 const MAX_FILE_SIZE = 2 * 1024 * 1024;
 const SKIP_DIRECTORIES = new Set([
+  ".agents",
   ".git",
   ".data",
   ".turbo",
@@ -33,7 +34,6 @@ const SKIP_DIRECTORIES = new Set([
   "dist",
   "node_modules",
   "playwright-report",
-  "skills",
   "test-results"
 ]);
 const SKIP_FILES = new Set([".DS_Store", "pnpm-lock.yaml"]);
@@ -325,11 +325,15 @@ async function validateRenamedProject(name, scope) {
   const adminPackage = await readJson(join(ROOT, "apps/admin/package.json"));
   const expectedBin = `${name}-admin`;
 
-  if (adminPackage.bin?.[expectedBin] !== "./dist/index.js") {
-    throw new Error(`apps/admin/package.json is missing the "${expectedBin}" bin entry.`);
+  // tsdown uses the first bin name for the standalone executable.
+  const [adminBin] = Object.keys(adminPackage.bin ?? {});
+  if (adminBin !== expectedBin || adminPackage.bin[adminBin] !== "./dist/index.js") {
+    throw new Error(`apps/admin/package.json must use "${expectedBin}" as its first bin entry.`);
   }
-  if (!adminPackage.scripts?.["build:bin"]?.includes(`dist/${expectedBin}`)) {
-    throw new Error(`apps/admin/package.json build:bin does not output dist/${expectedBin}.`);
+  for (const script of ["build:bin", "build:bin:all"]) {
+    if (!adminPackage.scripts?.[script]) {
+      throw new Error(`apps/admin/package.json is missing the ${script} script.`);
+    }
   }
 
   const leftovers = await findLeftovers();

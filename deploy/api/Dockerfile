@@ -1,4 +1,4 @@
-FROM node:24.19.0-bookworm-slim AS workspace
+FROM node:26.15.1-bookworm-slim AS workspace
 
 ENV CI=true
 WORKDIR /workspace
@@ -12,7 +12,7 @@ COPY packages/shared/package.json ./packages/shared/
 
 FROM workspace AS build
 
-RUN pnpm --filter . --filter ./apps/api... install --frozen-lockfile
+RUN pnpm --filter . --filter '{./apps/api}...' install --frozen-lockfile
 COPY tsconfig.base.json .gitignore .oxlintrc.json .prettierrc.json .prettierignore ./
 COPY scripts ./scripts
 COPY apps/api ./apps/api
@@ -21,14 +21,14 @@ RUN pnpm build:api
 
 FROM workspace AS production-dependencies
 
-RUN pnpm --filter ./apps/api... install --prod --frozen-lockfile
+RUN pnpm --filter '{./apps/api}...' install --prod --frozen-lockfile
 
-FROM node:24.19.0-bookworm-slim AS runtime
+FROM node:26.15.1-bookworm-slim AS runtime
 
 ENV NODE_ENV=production \
     API_HOST=0.0.0.0 \
     API_PORT=3000 \
-    API_DB_PATH=/data/tasks.sqlite
+    API_DB_PATH=/data/app.sqlite
 WORKDIR /app
 COPY --from=production-dependencies /workspace/ ./
 COPY --from=build /workspace/apps/api/dist ./apps/api/dist

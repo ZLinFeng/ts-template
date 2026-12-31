@@ -20,12 +20,29 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm build
+      - name: Verify generated Web route tree
+        run: git diff --exit-code -- apps/web/src/routeTree.gen.ts
+      - name: Verify standalone Admin CLI
+        run: |
+          pnpm build:admin:bin
+          node apps/admin/dist/index.js --help
+          cp apps/admin/dist/best-ts-admin "$RUNNER_TEMP/"
+          cd "$RUNNER_TEMP"
+          PATH="" ./best-ts-admin health --help
+      - name: Verify cross-compiled Admin binaries
+        run: |
+          pnpm build:admin:bin:all
+          cd apps/admin/dist/bin
+          for target in darwin-{arm64,x64} linux-{arm64,x64} win-{arm64,x64}.exe; do
+            test -s "best-ts-admin-$target"
+          done
+          PATH="" ./best-ts-admin-linux-x64 health --help
 
   # template:start
   template-smoke:
@@ -39,7 +56,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: pnpm
 
       - name: Create project from template
@@ -51,7 +68,7 @@ jobs:
             --name ci-app \
             --scope @ci \
             --display-name "CI App"
-          rm -rf skills scripts/init-template.mjs
+          rm scripts/init-template.mjs
           pnpm install --no-frozen-lockfile
           if grep -RIl "best-ts" . --exclude-dir=node_modules --exclude-dir=.git; then
             echo "Template identifiers remain" >&2
@@ -59,6 +76,8 @@ jobs:
           fi
           pnpm install --frozen-lockfile
           pnpm check
+          pnpm build:admin:bin
+          ./apps/admin/dist/ci-app-admin --help
           pnpm build
 
 # template:end

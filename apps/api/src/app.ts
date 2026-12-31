@@ -1,10 +1,14 @@
-import { NestFactory } from "@nestjs/core";
+import { APP_GUARD, NestFactory } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
-import type { FastifyError } from "fastify";
+import type { FastifyError, FastifyRequest } from "fastify";
 import { APP_CONFIG, type AppConfig } from "./config/index.ts";
+import { DATABASE, openDatabase } from "./database.ts";
+import { AuthController } from "./features/auth/auth.controller.ts";
+import { registerSessionSecurity } from "./features/auth/http.ts";
+import { SessionGuard } from "./features/auth/session.guard.ts";
+import { Sessions } from "./features/auth/sessions.ts";
 import { HealthController } from "./features/health/health.controller.ts";
-import { TasksController } from "./features/tasks/tasks.controller.ts";
-import { openTaskStore, TASK_STORE } from "./features/tasks/store.ts";
+import { UsersController } from "./features/users/users.controller.ts";
 
 interface AppOptions {
   config: AppConfig;
@@ -24,6 +28,11 @@ class ApiAdapter extends FastifyAdapter {
         typeof error.code === "string" &&
         error.code.startsWith("FST_ERR_")
       ) {
+        if (request.routeOptions.url?.startsWith("/api/")) {
+          return reply
+            .status(error.statusCode)
+            .send({ code: "INVALID_INPUT", message: "请求参数无效" });
+        }
         throw error;
       }
       return handler.call(this, error, request, reply);
@@ -33,21 +42,37 @@ class ApiAdapter extends FastifyAdapter {
 
 export function buildApp({ config }: AppOptions) {
   const adapter = new ApiAdapter({
-    logger: config.logger.enabled ? { level: config.logger.level } : false,
+    trustProxy: config.security.trustedProxies.length ? config.security.trustedProxies : false,
+    logger: config.logger.enabled
+      ? {
+          level: config.logger.level,
+          // 只记录路由模板，避免将原始查询串、Cookie 或请求体写入日志。
+          serializers: {
+            req: (request: FastifyRequest) => ({
+              method: request.method,
+              url: request.routeOptions?.url
+            })
+          }
+        }
+      : false,
     ajv: { customOptions: { coerceTypes: false, removeAdditional: false } }
   });
 
+  registerSessionSecurity(adapter.getInstance(), config.security);
+
   return NestFactory.create<NestFastifyApplication>(
     {
-      controllers: [HealthController, TasksController],
+      controllers: [HealthController, AuthController, UsersController],
       providers: [
+        Sessions,
+        { provide: APP_GUARD, useClass: SessionGuard },
         { provide: APP_CONFIG, useValue: config },
         {
-          provide: TASK_STORE,
+          provide: DATABASE,
           inject: [APP_CONFIG],
           useFactory: ({ database }: AppConfig) => {
-            const store = openTaskStore(database.path);
-            return { ...store, onApplicationShutdown: store.close };
+            const db = openDatabase(database.path);
+            return Object.assign(db, { onApplicationShutdown: () => db.close() });
           }
         }
       ]

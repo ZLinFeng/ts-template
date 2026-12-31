@@ -1,4 +1,4 @@
-FROM node:24.19.0-bookworm-slim AS build
+FROM node:26.15.1-bookworm-slim AS build
 
 ENV CI=true
 WORKDIR /workspace
@@ -9,7 +9,7 @@ COPY apps/admin/package.json ./apps/admin/
 COPY apps/api/package.json ./apps/api/
 COPY apps/web/package.json ./apps/web/
 COPY packages/shared/package.json ./packages/shared/
-RUN pnpm --filter . --filter ./apps/web... install --frozen-lockfile
+RUN pnpm --filter . --filter '{./apps/web}...' install --frozen-lockfile
 
 COPY tsconfig.base.json .gitignore .oxlintrc.json .prettierrc.json .prettierignore ./
 COPY scripts ./scripts

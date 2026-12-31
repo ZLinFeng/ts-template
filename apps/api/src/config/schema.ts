@@ -35,9 +35,17 @@ export const LoggerConfigSchema = Type.Object(
 
 export type LoggerConfig = Static<typeof LoggerConfigSchema>;
 
+export const SecurityConfigSchema = Type.Object(
+  { webOrigin: Type.String(), trustedProxies: Type.Array(Type.String()) },
+  { additionalProperties: false }
+);
+
+export type SecurityConfig = Static<typeof SecurityConfigSchema>;
+
 export const ConfigSectionsSchema = Type.Object(
   {
     server: ServerConfigSchema,
+    security: SecurityConfigSchema,
     database: DatabaseConfigSchema,
     logger: LoggerConfigSchema
   },
@@ -49,6 +57,7 @@ export type ConfigSections = Static<typeof ConfigSectionsSchema>;
 /** 环境文件允许只覆盖某个 section 的部分字段。 */
 export const ConfigFileSchema = Type.Object(
   {
+    security: Type.Optional(Type.Partial(SecurityConfigSchema)),
     server: Type.Optional(Type.Partial(ServerConfigSchema)),
     database: Type.Optional(Type.Partial(DatabaseConfigSchema)),
     logger: Type.Optional(Type.Partial(LoggerConfigSchema))
@@ -63,6 +72,7 @@ export interface AppConfig {
   readonly env: string;
   readonly sourceFile: string | null;
   readonly server: Readonly<ServerConfig>;
+  readonly security: Readonly<SecurityConfig>;
   readonly database: Readonly<DatabaseConfig>;
   readonly logger: Readonly<LoggerConfig>;
 }
